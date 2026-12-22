@@ -117,6 +117,7 @@ export default function App() {
         };
       }
 
+      let fallbackReason = 'Unable to reach the research server.';
       try {
         const response = await fetch('/api/analyze', {
           method: 'POST',
@@ -128,14 +129,25 @@ export default function App() {
         if (response.ok && contentType.includes('application/json')) {
           const result = await response.json();
           if (result.dossier) {
-            return result.dossier;
+            return {
+              ...result.dossier,
+              notice: result.notice || result.dossier.notice
+            };
           }
+        } else {
+          fallbackReason = `Server returned HTTP ${response.status}.`;
         }
       } catch (err) {
-        console.warn('Network call to /api/analyze failed, falling back to template', err);
+        console.warn('Network call to /api/analyze failed, falling back to outline', err);
+        fallbackReason =
+          err instanceof Error ? err.message : 'Network error calling /api/analyze.';
       }
 
-      return buildGlobalFallbackDossier(prompt, Math.round(performance.now() - startTime));
+      return buildGlobalFallbackDossier(
+        prompt,
+        Math.round(performance.now() - startTime),
+        `Live AI could not complete this request (${fallbackReason}). Showing an offline placeholder outline instead.`
+      );
     };
 
     const dataPromise = executeDataFetch();

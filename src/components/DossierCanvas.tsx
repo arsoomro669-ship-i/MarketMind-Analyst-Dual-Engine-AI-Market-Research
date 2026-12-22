@@ -36,9 +36,9 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
   const sourceLabel =
     dossier.gateUsed === 'GATE_A_PAKISTAN'
       ? 'Pakistan Market Dataset'
-      : dossier.modelIdentifier.includes('Live Cloud')
-      ? 'Global AI (Groq LLaMA-3)'
-      : 'Global Research Template';
+      : dossier.isFallback
+      ? 'Offline Placeholder Outline'
+      : 'Global AI (Groq Live)';
 
   return (
     <article
@@ -126,6 +126,17 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
         </div>
       </div>
 
+      {/* Honest notice when falling back from live AI */}
+      {dossier.isFallback && dossier.notice && (
+        <div
+          role="status"
+          className="px-5 sm:px-8 py-3 border-b border-amber-500/25 bg-amber-500/10 flex items-start gap-2.5 text-xs text-amber-200 leading-relaxed"
+        >
+          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <span>{dossier.notice}</span>
+        </div>
+      )}
+
       {/* Report Body */}
       <div className="p-5 sm:p-8 lg:p-10">
         {activeTab === 'formatted' && (
@@ -133,7 +144,15 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
             {/* Title & Unboxed Metadata */}
             <header className="space-y-3">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-                <span className={dossier.gateUsed === 'GATE_A_PAKISTAN' ? 'text-emerald-400 font-medium' : 'text-[#38BDF8] font-medium'}>
+                <span
+                  className={
+                    dossier.gateUsed === 'GATE_A_PAKISTAN'
+                      ? 'text-emerald-400 font-medium'
+                      : dossier.isFallback
+                      ? 'text-amber-400 font-medium'
+                      : 'text-[#38BDF8] font-medium'
+                  }
+                >
                   {sourceLabel}
                 </span>
                 <span aria-hidden="true">·</span>

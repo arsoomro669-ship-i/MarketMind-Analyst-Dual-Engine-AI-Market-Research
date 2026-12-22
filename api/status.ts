@@ -24,8 +24,8 @@ export default function handler(req: any, res: any) {
       records: 'Preloaded Pakistan Logistics, FinTech, & Trade Indices'
     },
     gateB: {
-      name: 'GATE B (Groq LLaMA-3 Global Engine)',
-      model: 'llama3-70b-8192',
+      name: 'GATE B (Groq Global Engine)',
+      model: process.env.GROQ_MODEL?.trim() || 'auto (openai/gpt-oss-120b / llama-3.3-70b-versatile)',
       hasApiKey: hasGroqKey,
       status: hasGroqKey ? 'LIVE_READY' : 'SIMULATION_READY'
     }

@@ -59,11 +59,11 @@ export function determineEngineGate(prompt: string): EngineGate {
     return 'GATE_A_PAKISTAN';
   }
 
-  // Check Pakistani keywords
+  // Check Pakistani keywords with strict word boundaries so words like "code" or "practice" never trigger Gate A
   const hasKeyword = PAKISTANI_KEYWORDS.some((kw) => {
-    // Word boundary or containment
-    const regex = new RegExp(`\\b${kw}\\b`, 'i');
-    return regex.test(normalized) || normalized.includes(kw);
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+    return regex.test(normalized);
   });
 
   if (hasKeyword) {
@@ -97,80 +97,88 @@ export function getLocalPakistanDossier(prompt: string): MarketDossier {
 }
 
 /**
- * Builds a clean structural simulation template for Global queries (Gate B)
- * when Groq API encounters rate limits, missing keys, or timeouts.
+ * Builds an honest offline outline for Global queries (Gate B)
+ * when the live Groq API is unavailable or unconfigured.
  */
-export function buildGlobalFallbackDossier(prompt: string, executionTimeMs = 1250): MarketDossier {
-  const topic = prompt.trim() || 'Global Technology Venture';
+export function buildGlobalFallbackDossier(
+  prompt: string,
+  executionTimeMs = 1250,
+  notice?: string
+): MarketDossier {
+  const topic = prompt.trim() || 'Custom Business Concept';
+  const shortTopic = topic.length > 80 ? `${topic.slice(0, 77)}...` : topic;
 
   const dossier: MarketDossier = {
-    title: `Global Market Intelligence Dossier: ${topic.slice(0, 60)}`,
-    targetMarket: 'Global Tier 1 Markets (US / EU / APAC Expansion)',
+    title: `Offline Outline: ${shortTopic}`,
+    targetMarket: 'Requires live AI to identify exact geography & audience',
     gateUsed: 'GATE_B_GLOBAL',
-    modelIdentifier: 'Groq llama3-70b-8192 (Structural Fallback Mode)',
+    modelIdentifier: 'Offline Fallback Outline (Live Groq AI unavailable)',
     executionTimeMs,
     timestamp: new Date().toISOString(),
-    executiveSummary: `Strategic market evaluation for global concept: "${topic}". Global entry faces entrenched platform incumbents, customer acquisition cost (CAC) inflation driven by ad network saturation, and tightening cross-border compliance standards. However, emerging AI automation and API unbundling create distinct high-leverage entry points.`,
+    executiveSummary: `This is an offline placeholder outline for "${topic}". Connect a valid GROQ_API_KEY in your server environment and redeploy to generate real, idea-specific market research, named competitors, regulatory risks, and strategy directly tailored to your concept.`,
     competitors: [
       {
-        name: 'Incumbent Category Leaders',
-        marketShare: '55% Enterprise Grip',
-        coreStrength: 'Vast enterprise sales distribution channels, deep balance sheets, existing multi-year vendor lock-in.',
-        vulnerability: 'Bloated legacy software architectures, sluggish AI agent integration cycles, high seat-based licensing fees.'
+        name: 'Established Category Platforms',
+        marketShare: 'Live AI required for estimates',
+        coreStrength: 'Existing user trust, institutional relationships, and established workflows in this category.',
+        vulnerability: 'Often slower to serve specialized or underserved segments described in your idea.'
       },
       {
-        name: 'Agile Point-Solution Startups',
-        marketShare: '25% Rapid Growth Segment',
-        coreStrength: 'Modern developer ergonomics, self-serve onboarding, specialized niche workflows.',
-        vulnerability: 'High customer churn, narrow feature sets vulnerable to platform commoditization, elevated cloud infrastructure unit costs.'
+        name: 'Specialized Niche Alternatives',
+        marketShare: 'Live AI required for estimates',
+        coreStrength: 'Focused features addressing a narrow subset of the user problem.',
+        vulnerability: 'Fragmented user experience that may leave gaps in accessibility or end-to-end reliability.'
       },
       {
-        name: 'Open-Source & In-House Custom Builds',
-        marketShare: '20% Developer Sub-Market',
-        coreStrength: 'Zero software licensing cost, complete data privacy control, infinite code customizability.',
-        vulnerability: 'High engineering maintenance overhead, lack of enterprise SLAs, fragile ongoing maintenance burden.'
+        name: 'Manual or Legacy Processes',
+        marketShare: 'Live AI required for estimates',
+        coreStrength: 'Familiar to users and already accepted by existing institutions.',
+        vulnerability: 'Slow, error-prone, and difficult to access remotely or across borders.'
       }
     ],
     operationalFrictionPoints: [
       {
-        title: 'CAC Inflation & Ad Saturation in Customer Acquisition',
+        title: 'User Trust, Security & Verification',
         category: 'Operational',
         severity: 'CRITICAL',
-        description: 'B2B Customer Acquisition Costs (CAC) have climbed 40%+ across mature digital markets. Relying on paid digital acquisition burns runway before achieving positive LTV/CAC ratios.',
-        macroImpact: 'Payback periods stretch beyond 18 months, choking growth without organic product-led referral loops.'
+        description: `Users considering "${shortTopic}" need reliable verification, privacy safeguards, and transparent processes before adopting a new platform.`,
+        macroImpact: 'Weak trust slows early adoption and increases support overhead.'
       },
       {
-        title: 'Cross-Border Regulatory Fragmentation (GDPR, SOC2, HIPAA, AI Act)',
+        title: 'Legal, Compliance & Cross-Border Rules',
         category: 'Regulatory',
         severity: 'HIGH',
-        description: 'Multi-jurisdiction compliance requires enterprise-grade audit trails, strict data residency guarantees, and AI model provenance disclosures that slow velocity.',
-        macroImpact: 'Compliance overhead consumes 15-20% of seed engineering resources during early expansion phases.'
+        description: 'Operating across countries introduces differing privacy, identity, and industry-specific legal requirements.',
+        macroImpact: 'Compliance reviews and approvals can delay launch timelines.'
       },
       {
-        title: 'Inference Cost Volatility & Compute Unit Economics',
+        title: 'Distribution & First-Cohort Adoption',
         category: 'Operational',
         severity: 'MEDIUM',
-        description: 'AI-first global SaaS architectures risk margin collapse if client queries consume unthrottled token budgets without intelligent semantic caching.',
-        macroImpact: 'Gross margins can drop from 80% SaaS standard to <45% if multi-agent pipelines are poorly optimized.'
+        description: 'Reaching the right initial users requires clear onboarding and partnerships with trusted communities or organizations.',
+        macroImpact: 'Without a focused pilot group, customer acquisition takes longer and costs more.'
       }
     ],
     strategicUnfairAdvantage: {
-      coreMoat: 'Proprietary Workflow Graph + Self-Optimizing Agent Pipeline + Asymmetric Unit Economics Engine.',
+      coreMoat: `Purpose-built experience designed specifically around "${shortTopic}" rather than retrofitted legacy tools.`,
       defensibilityFactors: [
-        'Proprietary data flywheel: each resolved transaction trains customized domain embeddings that competitors cannot replicate.',
-        'Zero-overhead autonomous orchestration lowering per-seat service costs by 70%.',
-        'Product-Led Growth (PLG) viral loop designed to compress blended CAC to under 4 months payback.',
-        'Multi-LLM arbitration routing queries between low-cost fast inference models and deep reasoning nodes.'
+        'Direct focus on the exact underserved user segment described in your concept.',
+        'Simpler, more accessible onboarding compared to legacy or manual workflows.',
+        'Connect GROQ_API_KEY to replace this outline with tailored strategic advantages.'
       ],
-      unitEconomicsHedge: 'Semantic edge-caching ensures gross margins exceed 78% even under heavy token load.',
-      executionVector: 'Target mid-market operators unsatisfied with legacy pricing through an immediate self-service trial.'
+      unitEconomicsHedge: 'Validate demand with a low-cost pilot before expanding across multiple regions.',
+      executionVector: 'Start with a focused pilot community, gather feedback, and confirm legal requirements before scaling.'
     },
     metrics: {
-      tamPkrOrUsd: '$14.8 Billion USD Global TAM',
-      projectedCagr: '28.4% (2025-2030)',
-      settlementCycleDays: 'Instant Digital Rails (Stripe / SEPA / FedNow)',
-      marginVulnerabilityIndex: 'Low (Insulated via token caching)'
+      tamPkrOrUsd: 'Pending live AI',
+      projectedCagr: 'Pending live AI',
+      settlementCycleDays: 'Pending live AI',
+      marginVulnerabilityIndex: 'Pending live AI'
     },
+    isFallback: true,
+    notice:
+      notice ||
+      'Live AI is currently unavailable. Showing an offline placeholder outline instead of live research.',
     rawMarkdown: ''
   };
 

@@ -22,8 +22,9 @@ export const AnalysisInputForm: React.FC<AnalysisInputFormProps> = ({
     if (!prompt.trim()) return [];
     const normalized = prompt.toLowerCase();
     return PAKISTANI_KEYWORDS.filter((kw) => {
-      const regex = new RegExp(`\\b${kw}\\b`, 'i');
-      return regex.test(normalized) || normalized.includes(kw);
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`\\b${escaped}\\b`, 'i');
+      return regex.test(normalized);
     }).slice(0, 3);
   }, [prompt]);
 

@@ -37,6 +37,8 @@ export interface MarketDossier {
     settlementCycleDays: string;
     marginVulnerabilityIndex: string;
   };
+  isFallback?: boolean;
+  notice?: string;
   rawMarkdown: string;
 }
 

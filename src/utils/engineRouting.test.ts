@@ -39,11 +39,70 @@ test('getLocalPakistanDossier contains required Pakistan structural friction poi
   assert.ok(md.includes('## Strategic Unfair Advantage'), 'Markdown must include ## Strategic Unfair Advantage');
 });
 
-test('buildGlobalFallbackDossier generates compliant dossier with required headers', () => {
+test('buildGlobalFallbackDossier generates honest offline outline with required headers', () => {
   const dossier = buildGlobalFallbackDossier('Autonomous AI Agents for Healthcare Billing');
   assert.equal(dossier.gateUsed, 'GATE_B_GLOBAL');
+  assert.equal(dossier.isFallback, true);
+  assert.ok(dossier.notice && dossier.notice.length > 0);
   assert.ok(dossier.rawMarkdown.includes('## Identified Competitors'));
   assert.ok(dossier.rawMarkdown.includes('## Operational Friction Points'));
   assert.ok(dossier.rawMarkdown.includes('## Strategic Unfair Advantage'));
+  assert.ok(!dossier.rawMarkdown.includes('token caching'), 'Fallback should not inject unrelated SaaS filler');
   assert.ok(dossier.competitors.length >= 3);
+});
+
+test('determineEngineGate does not false-match substrings like code or practice', () => {
+  assert.equal(determineEngineGate('A website for voting specially for overseas citizens'), 'GATE_B_GLOBAL');
+  assert.equal(determineEngineGate('A coding practice platform for students in Canada'), 'GATE_B_GLOBAL');
+  assert.equal(determineEngineGate('Instant barcode scanner for retail shops in Germany'), 'GATE_B_GLOBAL');
+});
+
+test('parseGroqJsonDossier maps live JSON directly into UI fields and Markdown', async () => {
+  const { parseGroqJsonDossier } = await import('./groqParser');
+  const sampleJson = JSON.stringify({
+    title: 'Overseas Citizen Online Voting Platform',
+    targetMarket: 'Global diaspora & expatriate voters',
+    executiveSummary: 'Enables verified citizens living abroad to participate securely in national elections.',
+    metrics: {
+      tamPkrOrUsd: '280M+ eligible diaspora voters',
+      projectedCagr: '12% annual civic-tech adoption',
+      settlementCycleDays: 'Election cycle / instant ID check',
+      marginVulnerabilityIndex: 'High (regulatory & trust)'
+    },
+    competitors: [
+      {
+        name: 'Voatz',
+        marketShare: 'Early pilot provider',
+        coreStrength: 'Mobile biometric verification experience',
+        vulnerability: 'Security audit concerns from election researchers'
+      }
+    ],
+    operationalFrictionPoints: [
+      {
+        title: 'Ballot Secrecy & Tamper Proofing',
+        category: 'Security',
+        severity: 'CRITICAL',
+        description: 'Voters must verify identity without linking ballot choices to their identity.',
+        macroImpact: 'Without independent cryptographic audits, governments will not approve rollout.'
+      }
+    ],
+    strategicUnfairAdvantage: {
+      coreMoat: 'End-to-end verifiable ballots with open public audits.',
+      defensibilityFactors: ['Independent cryptographic verification', 'Embassy partner integrations'],
+      unitEconomicsHedge: 'Per-election government SaaS licensing.',
+      executionVector: 'Pilot with non-binding diaspora association elections first.'
+    }
+  });
+
+  const parsed = parseGroqJsonDossier(`\`\`\`json\n${sampleJson}\n\`\`\``, 'voting abroad', 'openai/gpt-oss-120b', 840);
+  assert.ok(parsed);
+  assert.equal(parsed.isFallback, false);
+  assert.equal(parsed.title, 'Overseas Citizen Online Voting Platform');
+  assert.equal(parsed.competitors[0].name, 'Voatz');
+  assert.equal(parsed.operationalFrictionPoints[0].category, 'Regulatory');
+  assert.ok(parsed.rawMarkdown.includes('Voatz'));
+  assert.ok(parsed.rawMarkdown.includes('Ballot Secrecy & Tamper Proofing'));
+  assert.ok(parsed.rawMarkdown.includes('## Identified Competitors'));
+  assert.ok(parsed.rawMarkdown.includes('## Operational Friction Points'));
+  assert.ok(parsed.rawMarkdown.includes('## Strategic Unfair Advantage'));
 });
