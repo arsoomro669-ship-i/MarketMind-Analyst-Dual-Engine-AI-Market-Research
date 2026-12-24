@@ -135,7 +135,18 @@ export default function App() {
             };
           }
         } else {
-          fallbackReason = `Server returned HTTP ${response.status}.`;
+          let detail = '';
+          if (contentType.includes('application/json')) {
+            try {
+              const errBody = await response.json();
+              detail = errBody?.message || errBody?.error || '';
+            } catch {
+              // ignore
+            }
+          }
+          fallbackReason = detail
+            ? `Server returned HTTP ${response.status}: ${detail}`
+            : `Server returned HTTP ${response.status}.`;
         }
       } catch (err) {
         console.warn('Network call to /api/analyze failed, falling back to outline', err);
