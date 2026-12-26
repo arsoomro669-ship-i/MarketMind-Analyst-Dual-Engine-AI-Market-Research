@@ -94,15 +94,91 @@ test('parseGroqJsonDossier maps live JSON directly into UI fields and Markdown',
     }
   });
 
-  const parsed = parseGroqJsonDossier(`\`\`\`json\n${sampleJson}\n\`\`\``, 'voting abroad', 'openai/gpt-oss-120b', 840);
+  const parsed = parseGroqJsonDossier(
+    `\`\`\`json\n${sampleJson}\n\`\`\``,
+    'voting abroad',
+    'openai/gpt-oss-120b',
+    840,
+    {
+      liveSearchUsed: true,
+      sources: [
+        { title: 'Civic Tech Market Report', url: 'https://example.com/civic-tech-report' },
+        { title: 'Unsafe link', url: 'javascript:alert(1)' }
+      ]
+    }
+  );
   assert.ok(parsed);
   assert.equal(parsed.isFallback, false);
   assert.equal(parsed.title, 'Overseas Citizen Online Voting Platform');
   assert.equal(parsed.competitors[0].name, 'Voatz');
-  assert.equal(parsed.operationalFrictionPoints[0].category, 'Regulatory');
+  assert.equal(parsed.operationalFrictionPoints[0].category, 'Security');
+  assert.equal(parsed.liveSearchUsed, true);
+  assert.equal(parsed.verifiedSources?.length, 1);
+  assert.equal(parsed.verifiedSources?.[0].url, 'https://example.com/civic-tech-report');
   assert.ok(parsed.rawMarkdown.includes('Voatz'));
   assert.ok(parsed.rawMarkdown.includes('Ballot Secrecy & Tamper Proofing'));
   assert.ok(parsed.rawMarkdown.includes('## Identified Competitors'));
   assert.ok(parsed.rawMarkdown.includes('## Operational Friction Points'));
   assert.ok(parsed.rawMarkdown.includes('## Strategic Unfair Advantage'));
+  assert.ok(parsed.rawMarkdown.includes('## Verified Sources'));
+  assert.ok(parsed.rawMarkdown.includes('[Civic Tech Market Report](https://example.com/civic-tech-report)'));
+  assert.ok(!parsed.rawMarkdown.includes('javascript:'));
+});
+
+test('Tavily helpers build exact queries, sanitize URLs, deduplicate sources, and fall back when key is missing', async () => {
+  const { buildTavilyQueries, formatResearchContext, fetchTavilyResearch, sanitizeHttpUrl } = await import('./tavilySearch');
+
+  const [q1, q2] = buildTavilyQueries('AI compliance software');
+  assert.equal(q1, 'AI compliance software market size TAM CAGR report 2025 2026');
+  assert.equal(q2, 'AI compliance software top competitors startups companies pricing');
+
+  assert.equal(sanitizeHttpUrl('https://example.com/a'), 'https://example.com/a');
+  assert.equal(sanitizeHttpUrl('javascript:void(0)'), null);
+
+  const formatted = formatResearchContext([
+    {
+      query: q1,
+      data: {
+        answer: 'The market is projected to reach $5.2B in 2026.',
+        results: [
+          { title: 'Report A', url: 'https://example.com/report-a', content: 'TAM snippet A' },
+          { title: 'Duplicate A', url: 'https://example.com/report-a', content: 'Should dedupe' },
+          { title: 'Bad URL', url: 'ftp://example.com/bad', content: 'Should drop' }
+        ]
+      }
+    }
+  ]);
+  assert.equal(formatted.sources.length, 1);
+  assert.ok(formatted.contextBlock.includes('Synthesized Answer'));
+  assert.ok(formatted.contextBlock.includes('https://example.com/report-a'));
+
+  const missingKeyResult = await fetchTavilyResearch('AI compliance software', '');
+  assert.equal(missingKeyResult.liveSearchUsed, false);
+  assert.equal(missingKeyResult.sources.length, 0);
+  assert.ok(missingKeyResult.searchNotice?.includes('TAVILY_API_KEY'));
+
+  const calls: Array<{ url: string; body: any; auth: string | null }> = [];
+  const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    const headers = new Headers(init?.headers);
+    calls.push({ url, body, auth: headers.get('Authorization') });
+    return new Response(
+      JSON.stringify({
+        answer: 'Sample answer',
+        results: [{ title: 'Source One', url: `https://example.com/${calls.length}`, content: 'Snippet' }]
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const mockedResult = await fetchTavilyResearch('AI compliance software', 'tvly-test-key', mockFetch as typeof fetch);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, 'https://api.tavily.com/search');
+  assert.equal(calls[0].auth, 'Bearer tvly-test-key');
+  assert.equal(calls[0].body.search_depth, 'advanced');
+  assert.equal(calls[0].body.include_answer, true);
+  assert.equal(calls[0].body.max_results, 5);
+  assert.equal(mockedResult.liveSearchUsed, true);
+  assert.equal(mockedResult.sources.length, 2);
 });

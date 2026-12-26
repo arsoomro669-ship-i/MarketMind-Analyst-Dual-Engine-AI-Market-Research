@@ -18,6 +18,7 @@ app.use(express.json());
 // API Status & Configuration Endpoint
 app.get('/api/status', (_req: Request, res: Response) => {
   const hasGroqKey = Boolean(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY.trim().length > 0);
+  const hasTavilyKey = Boolean(process.env.TAVILY_API_KEY && process.env.TAVILY_API_KEY.trim().length > 0);
   res.json({
     status: 'ONLINE',
     port: PORT,
@@ -31,6 +32,7 @@ app.get('/api/status', (_req: Request, res: Response) => {
       name: 'GATE B (Groq Global Engine)',
       model: process.env.GROQ_MODEL?.trim() || 'auto (openai/gpt-oss-120b / llama-3.3-70b-versatile)',
       hasApiKey: hasGroqKey,
+      hasTavilyKey,
       status: hasGroqKey ? 'LIVE_READY' : 'SIMULATION_READY'
     }
   });

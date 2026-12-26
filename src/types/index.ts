@@ -9,10 +9,16 @@ export interface CompetitorProfile {
 
 export interface FrictionPoint {
   title: string;
-  category: 'Fuel Inflation' | 'COD Settlement' | 'Invoice Errors' | 'Regulatory' | 'Operational';
+  category: string;
   severity: 'CRITICAL' | 'HIGH' | 'MEDIUM';
   description: string;
   macroImpact: string;
+}
+
+export interface VerifiedSource {
+  title: string;
+  url: string;
+  snippet?: string;
 }
 
 export interface MarketDossier {
@@ -37,6 +43,9 @@ export interface MarketDossier {
     settlementCycleDays: string;
     marginVulnerabilityIndex: string;
   };
+  verifiedSources?: VerifiedSource[];
+  liveSearchUsed?: boolean;
+  searchNotice?: string;
   isFallback?: boolean;
   notice?: string;
   rawMarkdown: string;

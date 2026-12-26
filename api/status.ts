@@ -14,6 +14,7 @@ export default function handler(req: any, res: any) {
   }
 
   const hasGroqKey = Boolean(process.env.GROQ_API_KEY && process.env.GROQ_API_KEY.trim().length > 0);
+  const hasTavilyKey = Boolean(process.env.TAVILY_API_KEY && process.env.TAVILY_API_KEY.trim().length > 0);
   res.status(200).json({
     status: 'ONLINE',
     environment: 'vercel_serverless',
@@ -27,6 +28,7 @@ export default function handler(req: any, res: any) {
       name: 'GATE B (Groq Global Engine)',
       model: process.env.GROQ_MODEL?.trim() || 'auto (openai/gpt-oss-120b / llama-3.3-70b-versatile)',
       hasApiKey: hasGroqKey,
+      hasTavilyKey,
       status: hasGroqKey ? 'LIVE_READY' : 'SIMULATION_READY'
     }
   });

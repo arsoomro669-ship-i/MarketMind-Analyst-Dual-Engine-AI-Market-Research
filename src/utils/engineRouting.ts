@@ -139,32 +139,32 @@ export function buildGlobalFallbackDossier(
     operationalFrictionPoints: [
       {
         title: 'User Trust, Security & Verification',
-        category: 'Operational',
+        category: 'Trust & Security',
         severity: 'CRITICAL',
         description: `Users considering "${shortTopic}" need reliable verification, privacy safeguards, and transparent processes before adopting a new platform.`,
         macroImpact: 'Weak trust slows early adoption and increases support overhead.'
       },
       {
         title: 'Legal, Compliance & Cross-Border Rules',
-        category: 'Regulatory',
+        category: 'Regulatory Compliance',
         severity: 'HIGH',
         description: 'Operating across countries introduces differing privacy, identity, and industry-specific legal requirements.',
         macroImpact: 'Compliance reviews and approvals can delay launch timelines.'
       },
       {
         title: 'Distribution & First-Cohort Adoption',
-        category: 'Operational',
+        category: 'Go-to-Market',
         severity: 'MEDIUM',
         description: 'Reaching the right initial users requires clear onboarding and partnerships with trusted communities or organizations.',
         macroImpact: 'Without a focused pilot group, customer acquisition takes longer and costs more.'
       }
     ],
     strategicUnfairAdvantage: {
-      coreMoat: `Purpose-built experience designed specifically around "${shortTopic}" rather than retrofitted legacy tools.`,
+      coreMoat: `Recommendation: design a purpose-built experience specifically around "${shortTopic}" rather than retrofitting legacy tools.`,
       defensibilityFactors: [
-        'Direct focus on the exact underserved user segment described in your concept.',
-        'Simpler, more accessible onboarding compared to legacy or manual workflows.',
-        'Connect GROQ_API_KEY to replace this outline with tailored strategic advantages.'
+        'Focus directly on the exact underserved user segment described in your concept.',
+        'Simplify onboarding compared to legacy or manual workflows.',
+        'Connect GROQ_API_KEY and TAVILY_API_KEY to replace this outline with web-grounded recommendations.'
       ],
       unitEconomicsHedge: 'Validate demand with a low-cost pilot before expanding across multiple regions.',
       executionVector: 'Start with a focused pilot community, gather feedback, and confirm legal requirements before scaling.'

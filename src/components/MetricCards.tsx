@@ -5,6 +5,34 @@ interface MetricCardsProps {
   metrics: MarketDossier['metrics'];
 }
 
+function renderMetricValue(text: string): React.ReactNode {
+  const parts = text.split(/(https?:\/\/[^\s),;\]"']+)/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, i) => {
+    if (i % 2 === 1) {
+      try {
+        const parsed = new URL(part);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          return (
+            <a
+              key={i}
+              href={parsed.toString()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#38BDF8] hover:text-sky-300 underline decoration-sky-500/40 underline-offset-2 font-medium break-all"
+            >
+              {parsed.hostname.replace(/^www\./, '')}
+            </a>
+          );
+        }
+      } catch {
+        // fallback to plain text
+      }
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
+
 export const MetricCards: React.FC<MetricCardsProps> = ({ metrics }) => {
   const items = [
     {
@@ -32,8 +60,8 @@ export const MetricCards: React.FC<MetricCardsProps> = ({ metrics }) => {
           <dt className="text-xs font-medium text-slate-400 mb-1">
             {item.label}
           </dt>
-          <dd className="text-sm font-semibold text-slate-100 leading-snug tabular-nums">
-            {item.value}
+          <dd className="text-sm font-semibold text-slate-100 leading-snug tabular-nums break-words">
+            {renderMetricValue(item.value)}
           </dd>
         </div>
       ))}

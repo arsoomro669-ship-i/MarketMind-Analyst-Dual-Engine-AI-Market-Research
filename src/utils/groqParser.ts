@@ -1,14 +1,13 @@
-import { CompetitorProfile, FrictionPoint, MarketDossier } from '../types/index';
+import { CompetitorProfile, FrictionPoint, MarketDossier, VerifiedSource } from '../types/index';
 import { generateMarkdownDossier } from '../data/pakistanMarketData';
 
 const VALID_SEVERITIES = new Set<FrictionPoint['severity']>(['CRITICAL', 'HIGH', 'MEDIUM']);
-const VALID_CATEGORIES = new Set<FrictionPoint['category']>([
-  'Fuel Inflation',
-  'COD Settlement',
-  'Invoice Errors',
-  'Regulatory',
-  'Operational'
-]);
+
+export interface ParsedSearchContext {
+  sources: VerifiedSource[];
+  liveSearchUsed: boolean;
+  searchNotice?: string;
+}
 
 function normalizeSeverity(value: unknown): FrictionPoint['severity'] {
   if (typeof value === 'string') {
@@ -22,19 +21,12 @@ function normalizeSeverity(value: unknown): FrictionPoint['severity'] {
   return 'MEDIUM';
 }
 
-function normalizeCategory(value: unknown): FrictionPoint['category'] {
+function normalizeCategory(value: unknown): string {
   if (typeof value === 'string') {
-    const raw = value.trim();
-    if (VALID_CATEGORIES.has(raw as FrictionPoint['category'])) {
-      return raw as FrictionPoint['category'];
+    const cleaned = value.trim().replace(/\s+/g, ' ');
+    if (cleaned.length > 0) {
+      return cleaned.slice(0, 48);
     }
-    const lower = raw.toLowerCase();
-    if (lower.includes('reg') || lower.includes('legal') || lower.includes('policy') || lower.includes('compliance') || lower.includes('law') || lower.includes('sec') || lower.includes('privacy')) {
-      return 'Regulatory';
-    }
-    if (lower.includes('fuel') || lower.includes('energy')) return 'Fuel Inflation';
-    if (lower.includes('cod') || lower.includes('settlement') || lower.includes('payout')) return 'COD Settlement';
-    if (lower.includes('invoice') || lower.includes('billing') || lower.includes('tax')) return 'Invoice Errors';
   }
   return 'Operational';
 }
@@ -84,12 +76,15 @@ export function extractJsonObject(raw: string): Record<string, unknown> | null {
 /**
  * Parses a structured JSON response from Groq into a complete MarketDossier
  * with synchronized Markdown generated directly from those exact fields.
+ * Only verified Tavily URLs passed via searchContext are attached as verifiedSources
+ * so the LLM cannot fabricate URLs.
  */
 export function parseGroqJsonDossier(
   rawContent: string,
   prompt: string,
   modelId: string,
-  executionTimeMs: number
+  executionTimeMs: number,
+  searchContext?: ParsedSearchContext
 ): MarketDossier | null {
   const data = extractJsonObject(rawContent);
   if (!data) return null;
@@ -99,8 +94,8 @@ export function parseGroqJsonDossier(
     .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
     .slice(0, 5)
     .map((c) => ({
-      name: asNonEmptyString(c.name, 'Regional Competitor'),
-      marketShare: asNonEmptyString(c.marketShare, 'Emerging / Unspecified'),
+      name: asNonEmptyString(c.name, 'Unnamed Competitor'),
+      marketShare: asNonEmptyString(c.marketShare, 'Unspecified (Industry Estimate)'),
       coreStrength: asNonEmptyString(c.coreStrength, 'Established presence in this category.'),
       vulnerability: asNonEmptyString(c.vulnerability, 'Limited focus on this specific user segment.')
     }));
@@ -142,11 +137,19 @@ export function parseGroqJsonDossier(
         .slice(0, 6)
     : [];
 
+  const verifiedSources = (searchContext?.sources || []).filter(
+    (s) => s && typeof s.url === 'string' && /^https?:\/\//i.test(s.url)
+  );
+  const liveSearchUsed = Boolean(searchContext?.liveSearchUsed && verifiedSources.length > 0);
+  const modelLabel = liveSearchUsed
+    ? `Groq API: ${modelId} + Tavily Live Search`
+    : `Groq API: ${modelId} (Live, no web search)`;
+
   const dossier: MarketDossier = {
     title: asNonEmptyString(data.title, `Market Research: ${prompt.trim().slice(0, 70)}`),
     targetMarket: asNonEmptyString(data.targetMarket, 'Global Market'),
     gateUsed: 'GATE_B_GLOBAL',
-    modelIdentifier: `Groq API: ${modelId} (Live)`,
+    modelIdentifier: modelLabel,
     executionTimeMs,
     timestamp: new Date().toISOString(),
     executiveSummary,
@@ -155,27 +158,30 @@ export function parseGroqJsonDossier(
     strategicUnfairAdvantage: {
       coreMoat: asNonEmptyString(
         rawAdvantage.coreMoat,
-        'Focused product differentiation tailored to underserved users in this space.'
+        'Recommended positioning: build focused differentiation tailored to underserved users in this space.'
       ),
       defensibilityFactors:
         rawFactors.length > 0
           ? rawFactors
-          : ['Deep domain specialization aligned directly with user workflows.'],
+          : ['Focus on deep domain specialization aligned directly with target user workflows.'],
       unitEconomicsHedge: asNonEmptyString(
         rawAdvantage.unitEconomicsHedge,
-        'Disciplined cost structure aligned with user acquisition and retention.'
+        'Maintain a disciplined cost structure aligned with user acquisition and retention (Industry Estimate).'
       ),
       executionVector: asNonEmptyString(
         rawAdvantage.executionVector,
-        'Launch a focused pilot with the core target audience to validate adoption.'
+        'Launch a focused pilot with the core target audience to validate adoption and willingness to pay.'
       )
     },
     metrics: {
-      tamPkrOrUsd: asNonEmptyString(rawMetrics.tamPkrOrUsd, 'Estimate unavailable'),
-      projectedCagr: asNonEmptyString(rawMetrics.projectedCagr, 'Varies by region'),
+      tamPkrOrUsd: asNonEmptyString(rawMetrics.tamPkrOrUsd, 'Not specified (Industry Estimate)'),
+      projectedCagr: asNonEmptyString(rawMetrics.projectedCagr, 'Not specified (Industry Estimate)'),
       settlementCycleDays: asNonEmptyString(rawMetrics.settlementCycleDays, 'Depends on rollout'),
-      marginVulnerabilityIndex: asNonEmptyString(rawMetrics.marginVulnerabilityIndex, 'Moderate')
+      marginVulnerabilityIndex: asNonEmptyString(rawMetrics.marginVulnerabilityIndex, 'Moderate (Industry Estimate)')
     },
+    verifiedSources,
+    liveSearchUsed,
+    ...(searchContext?.searchNotice ? { searchNotice: searchContext.searchNotice } : {}),
     isFallback: false,
     rawMarkdown: ''
   };

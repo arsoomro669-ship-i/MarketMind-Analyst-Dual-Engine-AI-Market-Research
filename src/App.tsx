@@ -24,9 +24,9 @@ const INITIAL_PIPELINE_STEPS: AgentStep[] = [
     id: 'agent-1',
     agentNumber: 1,
     name: 'Market Scanner',
-    role: 'Web Scraper',
+    role: 'Web Researcher',
     status: 'PENDING',
-    actionText: 'Scanning market data and key industry trends...',
+    actionText: 'Searching live web sources for TAM, CAGR, and reports...',
     logMessages: []
   },
   {
@@ -131,6 +131,8 @@ export default function App() {
           if (result.dossier) {
             return {
               ...result.dossier,
+              liveSearchUsed: result.dossier.liveSearchUsed ?? result.liveSearchUsed,
+              searchNotice: result.searchNotice || result.dossier.searchNotice,
               notice: result.notice || result.dossier.notice
             };
           }

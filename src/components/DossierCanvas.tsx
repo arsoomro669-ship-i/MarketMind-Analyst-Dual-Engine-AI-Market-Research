@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Copy, Check, AlertCircle } from 'lucide-react';
+import { Download, Copy, Check, AlertCircle, ExternalLink } from 'lucide-react';
 import { MarketDossier } from '../types/index';
 import { downloadMarkdownDossier } from '../utils/engineRouting';
 import { MetricCards } from './MetricCards';
@@ -14,6 +14,46 @@ const SEVERITY_STYLES: Record<string, { text: string; label: string }> = {
   HIGH: { text: 'text-amber-400', label: 'High priority' },
   MEDIUM: { text: 'text-sky-400', label: 'Medium priority' }
 };
+
+function isSafeHttpUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function getHostname(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function renderTextWithLinks(text: string): React.ReactNode {
+  const urlRegex = /(https?:\/\/[^\s),;\]"']+)/g;
+  const parts = text.split(urlRegex);
+  if (parts.length === 1) return text;
+
+  return parts.map((part, i) => {
+    if (i % 2 === 1 && isSafeHttpUrl(part)) {
+      return (
+        <a
+          key={i}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#38BDF8] hover:text-sky-300 underline decoration-sky-500/40 underline-offset-2 break-all"
+        >
+          {getHostname(part)}
+        </a>
+      );
+    }
+    return <React.Fragment key={i}>{part}</React.Fragment>;
+  });
+}
 
 export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdating }) => {
   const [activeTab, setActiveTab] = useState<'formatted' | 'matrix' | 'raw'>('formatted');
@@ -33,12 +73,18 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
     downloadMarkdownDossier(dossier.rawMarkdown, dossier.title);
   };
 
+  const verifiedSources = (dossier.verifiedSources || []).filter(
+    (s) => s && typeof s.url === 'string' && isSafeHttpUrl(s.url)
+  );
+
   const sourceLabel =
     dossier.gateUsed === 'GATE_A_PAKISTAN'
       ? 'Pakistan Market Dataset'
       : dossier.isFallback
       ? 'Offline Placeholder Outline'
-      : 'Global AI (Groq Live)';
+      : dossier.liveSearchUsed
+      ? 'Groq Live + Tavily Web Search'
+      : 'Global AI (Groq Only)';
 
   return (
     <article
@@ -137,6 +183,17 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
         </div>
       )}
 
+      {/* Subtle notice when live Tavily web search was unavailable or partial */}
+      {!dossier.isFallback && dossier.searchNotice && (
+        <div
+          role="status"
+          className="px-5 sm:px-8 py-2.5 border-b border-slate-800/80 bg-[#0B0F19]/60 flex items-start gap-2.5 text-xs text-slate-400 leading-relaxed"
+        >
+          <AlertCircle className="w-3.5 h-3.5 text-amber-400/90 shrink-0 mt-0.5" />
+          <span>{dossier.searchNotice}</span>
+        </div>
+      )}
+
       {/* Report Body */}
       <div className="p-5 sm:p-8 lg:p-10">
         {activeTab === 'formatted' && (
@@ -198,7 +255,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
                         {comp.name}
                       </h3>
                       <p className="text-xs text-slate-400 tabular-nums">
-                        {comp.marketShare}
+                        {renderTextWithLinks(comp.marketShare)}
                       </p>
                     </div>
                     <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -207,7 +264,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
                           Strength
                         </span>
                         <p className="text-slate-300 leading-relaxed">
-                          {comp.coreStrength}
+                          {renderTextWithLinks(comp.coreStrength)}
                         </p>
                       </div>
                       <div>
@@ -215,7 +272,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
                           Gap to exploit
                         </span>
                         <p className="text-slate-300 leading-relaxed">
-                          {comp.vulnerability}
+                          {renderTextWithLinks(comp.vulnerability)}
                         </p>
                       </div>
                     </div>
@@ -277,7 +334,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
                 <div className="rounded-xl bg-[#0B0F19]/80 border border-slate-800 p-6 sm:p-7 space-y-6">
                   <div>
                     <h3 className="text-xs font-medium text-[#38BDF8] mb-1.5">
-                      Core competitive advantage
+                      Recommended positioning for a new entrant
                     </h3>
                     <p className="text-base font-medium text-slate-100 leading-relaxed max-w-[68ch]">
                       {dossier.strategicUnfairAdvantage.coreMoat}
@@ -286,7 +343,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
 
                   <div>
                     <h3 className="text-xs font-medium text-slate-400 mb-3">
-                      How it stays defensible
+                      How to build defensibility
                     </h3>
                     <ul className="space-y-2.5 text-sm text-slate-300 leading-relaxed">
                       {dossier.strategicUnfairAdvantage.defensibilityFactors.map((factor, i) => (
@@ -301,7 +358,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-5 border-t border-slate-800/80 text-sm">
                     <div>
                       <h4 className="text-xs font-medium text-slate-400 mb-1">
-                        Unit economics & resilience
+                        Recommended unit economics
                       </h4>
                       <p className="text-slate-200 leading-relaxed">
                         {dossier.strategicUnfairAdvantage.unitEconomicsHedge}
@@ -319,6 +376,53 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
                 </div>
               </div>
             </section>
+
+            {/* Section 4: Verified Sources */}
+            {(verifiedSources.length > 0 || dossier.gateUsed === 'GATE_B_GLOBAL') && (
+              <section id="verified-sources" className="pt-2 border-t border-slate-800/80 scroll-mt-24">
+                <div className="pt-6 space-y-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="font-display text-xl font-bold text-slate-50 tracking-tight">
+                      Verified Sources
+                    </h2>
+                    <span className="text-xs text-slate-400">
+                      {verifiedSources.length > 0
+                        ? `${verifiedSources.length} web sources via Tavily`
+                        : 'Live web search unavailable'}
+                    </span>
+                  </div>
+
+                  {verifiedSources.length > 0 ? (
+                    <ul className="divide-y divide-slate-800/70 border-t border-slate-800/70">
+                      {verifiedSources.map((source, idx) => (
+                        <li key={source.url || idx} className="py-3.5 first:pt-3.5 last:pb-0">
+                          <a
+                            href={source.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group flex items-start justify-between gap-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <span className="block font-medium text-slate-200 group-hover:text-[#38BDF8] transition-colors leading-snug">
+                                {source.title || getHostname(source.url)}
+                              </span>
+                              <span className="block text-xs text-slate-500 truncate">
+                                {source.url}
+                              </span>
+                            </div>
+                            <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#38BDF8] shrink-0 mt-1 transition-colors" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Live web search was unavailable for this report, so no external URLs were attached. Add <code className="font-mono text-slate-300">TAVILY_API_KEY</code> on the server to ground future reports in real-time web results.
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
           </div>
         )}
 
