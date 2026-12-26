@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Download, Copy, Check, AlertCircle, ExternalLink } from 'lucide-react';
+import { Download, Copy, Check, AlertCircle, ExternalLink, FileDown, Loader2 } from 'lucide-react';
 import { MarketDossier } from '../types/index';
 import { downloadMarkdownDossier } from '../utils/engineRouting';
+import { exportDossierToPdf } from '../utils/pdfExport';
 import { MetricCards } from './MetricCards';
 
 interface DossierCanvasProps {
@@ -58,6 +59,8 @@ function renderTextWithLinks(text: string): React.ReactNode {
 export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdating }) => {
   const [activeTab, setActiveTab] = useState<'formatted' | 'matrix' | 'raw'>('formatted');
   const [copied, setCopied] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const handleCopy = async () => {
     try {
@@ -71,6 +74,20 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
 
   const handleDownload = () => {
     downloadMarkdownDossier(dossier.rawMarkdown, dossier.title);
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isUpdating || isExportingPdf) return;
+    setPdfError(null);
+    setIsExportingPdf(true);
+    try {
+      await exportDossierToPdf(dossier);
+    } catch (err) {
+      console.error('PDF export failed', err);
+      setPdfError('Could not generate the PDF in this browser. Please try again or use Export Markdown.');
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const verifiedSources = (dossier.verifiedSources || []).filter(
@@ -140,7 +157,7 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
           </button>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleCopy}
@@ -164,13 +181,46 @@ export const DossierCanvas: React.FC<DossierCanvasProps> = ({ dossier, isUpdatin
             type="button"
             onClick={handleDownload}
             data-testid="btn-download-dossier"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#38BDF8] hover:bg-sky-300 text-[#0B0F19] text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+            disabled={Boolean(isUpdating)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg border border-slate-700/80 hover:border-slate-600 hover:bg-slate-800/60 disabled:opacity-50 disabled:cursor-not-allowed text-slate-100 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download Dossier</span>
+            <Download className="w-3.5 h-3.5 text-slate-300" />
+            <span>Export Markdown</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            data-testid="btn-download-pdf"
+            disabled={Boolean(isUpdating) || isExportingPdf}
+            aria-busy={isExportingPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-lg bg-[#38BDF8] hover:bg-sky-300 disabled:opacity-60 disabled:cursor-not-allowed text-[#0B0F19] text-xs font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+          >
+            {isExportingPdf ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Generating PDF...</span>
+              </>
+            ) : (
+              <>
+                <FileDown className="w-3.5 h-3.5" />
+                <span>Download PDF</span>
+              </>
+            )}
           </button>
         </div>
       </div>
+
+      {/* Inline error message if PDF export fails */}
+      {pdfError && (
+        <div
+          role="alert"
+          className="px-5 sm:px-8 py-2.5 border-b border-rose-500/25 bg-rose-500/10 flex items-start gap-2.5 text-xs text-rose-200 leading-relaxed"
+        >
+          <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+          <span>{pdfError}</span>
+        </div>
+      )}
 
       {/* Honest notice when falling back from live AI */}
       {dossier.isFallback && dossier.notice && (

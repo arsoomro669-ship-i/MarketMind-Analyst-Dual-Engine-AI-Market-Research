@@ -182,3 +182,20 @@ test('Tavily helpers build exact queries, sanitize URLs, deduplicate sources, an
   assert.equal(mockedResult.liveSearchUsed, true);
   assert.equal(mockedResult.sources.length, 2);
 });
+
+test('PDF export helpers create smart sanitized filenames and clean text', async () => {
+  const { buildPdfFilename, sanitizePdfText } = await import('./pdfExport');
+
+  assert.equal(
+    buildPdfFilename('AI Receptionist Agent', '2026-12-26T10:00:00.000Z'),
+    'ai_receptionist_agent_market_dossier_2026-12-26.pdf'
+  );
+  assert.equal(
+    buildPdfFilename('Market Research: Overseas Voting Platform (Global)', '2026-12-26T10:00:00.000Z'),
+    'overseas_voting_platform_market_dossier_2026-12-26.pdf'
+  );
+  assert.equal(
+    sanitizePdfText('“Smart” ROI — 10× growth 🚀'),
+    '"Smart" ROI - 10× growth'
+  );
+});
